@@ -4,3 +4,5 @@ backend/.env
 frontend/.env
 frontend/dist
 *.log
+backend/node_modules
+frontend/node_modules
