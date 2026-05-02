@@ -8,8 +8,9 @@ const receiptSchema = new mongoose.Schema(
     paymentRequest: { type: mongoose.Schema.Types.ObjectId, ref: 'PaymentRequest', required: true, unique: true },
     user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
     membershipSnapshot: {
-      flatNumber: { type: String, required: true },
-      buildingName: { type: String, required: true },
+      wing: { type: String },
+      flatNumber: { type: String },
+      buildingName: { type: String },
     },
     baseAmount: { type: Number, required: true, min: 0 },
     extraCharges: [

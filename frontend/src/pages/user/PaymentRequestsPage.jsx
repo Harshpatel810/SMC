@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
 import api from '../../api/client';
+import { useAuth } from '../../context/AuthContext';
 
 const initial = { billId: '', method: 'upi', amount: '', referenceNote: '' };
 
 export default function PaymentRequestsPage() {
+  const { activeSocietyId } = useAuth();
   const [bills, setBills] = useState([]);
   const [requests, setRequests] = useState([]);
   const [form, setForm] = useState(initial);
@@ -16,14 +18,15 @@ export default function PaymentRequestsPage() {
   };
 
   const load = async () => {
-    const [billsRes, requestsRes] = await Promise.all([api.get('/bills'), api.get('/payments')]);
+    const params = activeSocietyId ? { societyId: activeSocietyId } : undefined;
+    const [billsRes, requestsRes] = await Promise.all([api.get('/bills', { params }), api.get('/payments', { params })]);
     setBills(billsRes.data);
     setRequests(requestsRes.data);
   };
 
   useEffect(() => {
     load();
-  }, []);
+  }, [activeSocietyId]);
 
   const submit = async (event) => {
     event.preventDefault();

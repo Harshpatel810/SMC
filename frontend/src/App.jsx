@@ -6,7 +6,6 @@ import AppLayout from './components/AppLayout';
 const AuthPage = lazy(() => import('./pages/AuthPage'));
 const DashboardPage = lazy(() => import('./pages/DashboardPage'));
 const NotificationsPage = lazy(() => import('./pages/NotificationsPage'));
-const JoinSocietyPage = lazy(() => import('./pages/user/JoinSocietyPage'));
 const MaintenancePage = lazy(() => import('./pages/user/MaintenancePage'));
 const PaymentRequestsPage = lazy(() => import('./pages/user/PaymentRequestsPage'));
 const UserNoticesPage = lazy(() => import('./pages/user/UserNoticesPage'));
@@ -19,6 +18,7 @@ const ManagerPaymentsPage = lazy(() => import('./pages/manager/ManagerPaymentsPa
 const ManagerPasswordPage = lazy(() => import('./pages/manager/ManagerPasswordPage'));
 const ManagerNoticesPage = lazy(() => import('./pages/manager/ManagerNoticesPage'));
 const ManagerComplaintsPage = lazy(() => import('./pages/manager/ManagerComplaintsPage'));
+const ManagerWingsPage = lazy(() => import('./pages/manager/ManagerWingsPage'));
 const AdminSocietiesPage = lazy(() => import('./pages/admin/AdminSocietiesPage'));
 
 function App() {
@@ -36,7 +36,6 @@ function App() {
 
         <Route element={<ProtectedRoute roles={['user']} />}>
           <Route element={<AppLayout />}>
-            <Route path="/user/join" element={<JoinSocietyPage />} />
             <Route path="/user/maintenance" element={<MaintenancePage />} />
             <Route path="/user/payments" element={<PaymentRequestsPage />} />
             <Route path="/user/notices" element={<UserNoticesPage />} />
@@ -54,6 +53,7 @@ function App() {
             <Route path="/manager/password" element={<ManagerPasswordPage />} />
             <Route path="/manager/notices" element={<ManagerNoticesPage />} />
             <Route path="/manager/complaints" element={<ManagerComplaintsPage />} />
+            <Route path="/manager/wings" element={<ManagerWingsPage />} />
           </Route>
         </Route>
 

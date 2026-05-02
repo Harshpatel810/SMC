@@ -3,17 +3,17 @@ import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
 
 export default function DashboardPage() {
-  const { user } = useAuth();
+  const { user, activeSocietyId } = useAuth();
   const [stats, setStats] = useState({});
 
   useEffect(() => {
     const fetchStats = async () => {
       try {
         const [bills, payments, notices, complaints] = await Promise.all([
-          api.get('/bills'),
-          api.get('/payments'),
-          api.get('/notices'),
-          api.get('/complaints'),
+          api.get('/bills', { params: activeSocietyId ? { societyId: activeSocietyId } : undefined }),
+          api.get('/payments', { params: activeSocietyId ? { societyId: activeSocietyId } : undefined }),
+          api.get('/notices', { params: activeSocietyId ? { societyId: activeSocietyId } : undefined }),
+          api.get('/complaints', { params: activeSocietyId ? { societyId: activeSocietyId } : undefined }),
         ]);
 
         setStats({
@@ -28,10 +28,13 @@ export default function DashboardPage() {
     };
 
     fetchStats();
-  }, []);
+  }, [activeSocietyId]);
 
   const membershipApproved =
     user?.role !== 'user' || (user?.memberships || []).some((item) => item.status === 'approved');
+  const managerHasWings =
+    user?.role !== 'manager' ||
+    (user?.managerWingAssignments || []).some((assignment) => Array.isArray(assignment.wings) && assignment.wings.length > 0);
 
   return (
     <section className="stack-lg">
@@ -43,6 +46,9 @@ export default function DashboardPage() {
         </div>
         {user?.role === 'user' && !membershipApproved ? (
           <p className="warning-chip">Your society membership is pending. Submit an invite code request and wait for manager approval.</p>
+        ) : null}
+        {user?.role === 'manager' && !managerHasWings ? (
+          <p className="warning-chip">No wings assigned yet. Open Manage Wings and select at least one wing.</p>
         ) : null}
       </div>
 

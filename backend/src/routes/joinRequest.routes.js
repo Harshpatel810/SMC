@@ -9,6 +9,7 @@ const { protect } = require('../middleware/auth.middleware');
 const { allowRoles } = require('../middleware/role.middleware');
 const { validate } = require('../middleware/validate.middleware');
 const { createAuditLog } = require('../utils/audit');
+const { normalizeWing } = require('../utils/wings');
 
 const router = express.Router();
 
@@ -18,37 +19,44 @@ router.post(
   allowRoles('user'),
   [
     body('inviteCode').isLength({ min: 4 }),
+    body('wing').isLength({ min: 1, max: 1 }),
     body('name').isLength({ min: 2 }),
     body('phone').isLength({ min: 8 }),
-    body('flatNumber').notEmpty(),
-    body('buildingName').notEmpty(),
+    body('flatNumber').optional().isString(),
+    body('buildingName').optional().isString(),
   ],
   validate,
   async (req, res) => {
     const { inviteCode, name, phone, flatNumber, buildingName } = req.body;
+    const wing = normalizeWing(req.body.wing);
     const society = await Society.findOne({ inviteCode: String(inviteCode).trim().toUpperCase() });
 
     if (!society) {
       return res.status(404).json({ message: 'Invite code is invalid.' });
     }
 
+    const managerIdsForWing = (society.wingAssignments || [])
+      .filter((item) => item.wing === wing)
+      .map((item) => item.manager?.toString());
+
+    if (managerIdsForWing.length === 0) {
+      return res.status(400).json({ message: `Wing ${wing} is not yet assigned to any manager.` });
+    }
+
     const joinRequest = await JoinRequest.findOneAndUpdate(
       { user: req.user._id, society: society._id },
-      { user: req.user._id, society: society._id, name, phone, flatNumber, buildingName, status: 'pending' },
+      { user: req.user._id, society: society._id, wing, name, phone, flatNumber, buildingName, status: 'pending' },
       { upsert: true, new: true, setDefaultsOnInsert: true }
     );
 
-    const managerIds = society.managers && society.managers.length > 0 ? society.managers : society.manager ? [society.manager] : [];
-    if (managerIds.length > 0) {
-      await Notification.insertMany(
-        managerIds.map((managerId) => ({
-          user: managerId,
-          society: society._id,
-          message: `${name} requested to join ${society.name}`,
-          type: 'join',
-        }))
-      );
-    }
+    await Notification.insertMany(
+      managerIdsForWing.map((managerId) => ({
+        user: managerId,
+        society: society._id,
+        message: `${name} requested to join ${society.name} for wing ${wing}`,
+        type: 'join',
+      }))
+    );
 
     await createAuditLog({
       actor: req.user._id,
@@ -67,12 +75,28 @@ router.get('/', protect, [query('status').optional().isString()], validate, asyn
   const filter = status ? { status } : {};
 
   if (req.user.role === 'manager') {
-    const societies = await Society.find({ managers: req.user._id }).select('_id');
-    const requests = await JoinRequest.find({ ...filter, society: { $in: societies.map((s) => s._id) } })
+    const societies = await Society.find({ managers: req.user._id }).select('_id wingAssignments');
+    const managerSocietyIds = societies.map((s) => s._id);
+    const allowedWingsBySociety = new Map(
+      societies.map((society) => [
+        society._id.toString(),
+        (society.wingAssignments || [])
+          .filter((item) => item.manager?.toString() === req.user._id.toString())
+          .map((item) => item.wing),
+      ])
+    );
+
+    const requests = await JoinRequest.find({ ...filter, society: { $in: managerSocietyIds } })
       .populate('user', 'fullName email phone')
       .populate('society', 'name inviteCode')
       .sort({ createdAt: -1 });
-    return res.json(requests);
+
+    const scoped = requests.filter((item) => {
+      const allowedWings = allowedWingsBySociety.get(item.society?._id?.toString() || '');
+      return Array.isArray(allowedWings) && allowedWings.includes(item.wing);
+    });
+
+    return res.json(scoped);
   }
 
   const ownRequests = await JoinRequest.find({ ...filter, user: req.user._id }).populate('society', 'name inviteCode').sort({ createdAt: -1 });
@@ -91,6 +115,13 @@ router.patch('/:id/review', protect, allowRoles('manager'), [body('status').isIn
     return res.status(403).json({ message: 'You can only review requests for your societies.' });
   }
 
+  const managerAssignedWing = (request.society.wingAssignments || []).find(
+    (item) => item.manager?.toString() === req.user._id.toString() && item.wing === request.wing
+  );
+  if (!managerAssignedWing) {
+    return res.status(403).json({ message: `You are not assigned to wing ${request.wing}.` });
+  }
+
   request.status = status;
   request.rejectionReason = status === 'rejected' ? rejectionReason || 'Not specified' : undefined;
   request.reviewedBy = req.user._id;
@@ -103,6 +134,7 @@ router.patch('/:id/review', protect, allowRoles('manager'), [body('status').isIn
 
     const existingMembership = targetUser.memberships.find((m) => m.society.toString() === request.society._id.toString());
     if (existingMembership) {
+      existingMembership.wing = request.wing;
       existingMembership.flatNumber = request.flatNumber;
       existingMembership.buildingName = request.buildingName;
       existingMembership.status = status;
@@ -111,12 +143,20 @@ router.patch('/:id/review', protect, allowRoles('manager'), [body('status').isIn
     } else {
       targetUser.memberships.push({
         society: request.society._id,
+        wing: request.wing,
         flatNumber: request.flatNumber,
         buildingName: request.buildingName,
         status,
         approvedBy: req.user._id,
         approvedAt: new Date(),
       });
+    }
+
+    if (status === 'approved') {
+      targetUser.userApprovalStatus = 'approved';
+    } else {
+      const hasApprovedMembership = (targetUser.memberships || []).some((membership) => membership.status === 'approved');
+      targetUser.userApprovalStatus = hasApprovedMembership ? 'approved' : 'rejected';
     }
 
     await targetUser.save();

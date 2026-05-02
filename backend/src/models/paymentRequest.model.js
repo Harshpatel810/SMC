@@ -6,8 +6,9 @@ const paymentRequestSchema = new mongoose.Schema(
     bill: { type: mongoose.Schema.Types.ObjectId, ref: 'MaintenanceBill', required: true },
     user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
     membershipSnapshot: {
-      flatNumber: { type: String, required: true },
-      buildingName: { type: String, required: true },
+      wing: { type: String },
+      flatNumber: { type: String },
+      buildingName: { type: String },
     },
     method: { type: String, enum: ['cash', 'upi', 'bank_transfer'], required: true },
     referenceNote: { type: String, trim: true },

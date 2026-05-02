@@ -21,7 +21,7 @@ export default function ManagerMembersPage() {
             <h3>{item.user?.fullName || item.name}</h3>
             <p>{item.user?.email}</p>
             <p>{item.phone}</p>
-            <p>Flat {item.flatNumber}, {item.buildingName}</p>
+            <p>Wing: {item.wing}</p>
             <p className="muted">Society: {item.society?.name}</p>
           </article>
         ))}

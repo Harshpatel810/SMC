@@ -16,6 +16,7 @@ const generateReceiptPdfBuffer = (receipt) => new Promise((resolve, reject) => {
   doc.text(`Society: ${receipt.society?.name || ''}`);
   doc.text(`Resident: ${receipt.user?.fullName || ''}`);
   doc.text(`Email: ${receipt.user?.email || ''}`);
+  doc.text(`Wing: ${receipt.membershipSnapshot?.wing || ''}`);
   doc.text(`Flat: ${receipt.membershipSnapshot?.flatNumber || ''}`);
   doc.text(`Building: ${receipt.membershipSnapshot?.buildingName || ''}`);
   doc.moveDown();

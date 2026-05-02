@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import api from '../../api/client';
+import { useAuth } from '../../context/AuthContext';
 
 export default function MaintenancePage() {
+  const { activeSocietyId } = useAuth();
   const [bills, setBills] = useState([]);
   const [statusByBillId, setStatusByBillId] = useState({});
 
@@ -27,7 +29,8 @@ export default function MaintenancePage() {
 
   useEffect(() => {
     const load = async () => {
-      const [billsRes, paymentsRes] = await Promise.all([api.get('/bills'), api.get('/payments')]);
+      const params = activeSocietyId ? { societyId: activeSocietyId } : undefined;
+      const [billsRes, paymentsRes] = await Promise.all([api.get('/bills', { params }), api.get('/payments', { params })]);
       const paymentBuckets = paymentsRes.data.reduce((acc, payment) => {
         const billId = payment.bill?._id;
         if (!billId) {
@@ -49,7 +52,7 @@ export default function MaintenancePage() {
       setStatusByBillId(computedStatus);
     };
     load();
-  }, []);
+  }, [activeSocietyId]);
 
   const statusClassName = (status) => {
     if (status === 'Fulfilled') return 'status-badge fulfilled';

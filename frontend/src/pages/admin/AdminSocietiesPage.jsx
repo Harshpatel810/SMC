@@ -4,32 +4,24 @@ import api from '../../api/client';
 const initial = {
   name: '',
   address: '',
-  managerEmail: '',
-  managerName: '',
-  managerPassword: '',
-};
-
-const addManagerInitial = {
-  societyId: '',
-  managerEmail: '',
-  managerName: '',
-  managerPassword: '',
 };
 
 export default function AdminSocietiesPage() {
   const [form, setForm] = useState(initial);
-  const [addManagerForm, setAddManagerForm] = useState(addManagerInitial);
   const [societies, setSocieties] = useState([]);
+  const [pendingManagers, setPendingManagers] = useState([]);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
-  const [managerMessage, setManagerMessage] = useState('');
-  const [managerError, setManagerError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [managerBusy, setManagerBusy] = useState(false);
+  const [reviewBusyId, setReviewBusyId] = useState('');
 
   const load = async () => {
-    const [socRes] = await Promise.all([api.get('/societies')]);
+    const [socRes, pendingRes] = await Promise.all([
+      api.get('/societies'),
+      api.get('/societies/manager-signup-requests'),
+    ]);
     setSocieties(socRes.data);
+    setPendingManagers(pendingRes.data);
   };
 
   useEffect(() => {
@@ -44,13 +36,11 @@ export default function AdminSocietiesPage() {
     try {
       const { data } = await api.post('/societies', {
         name: form.name.trim(),
-        managerEmail: form.managerEmail.trim().toLowerCase(),
-        managerName: form.managerName.trim(),
-        managerPassword: form.managerPassword.trim() || undefined,
         address: form.address.trim(),
       });
-      const generatedText = data.generatedPassword ? ` Generated manager password: ${data.generatedPassword}` : '';
-      setMessage(`Society created successfully.${generatedText}`);
+      setMessage(
+        `Society created. Society Code: ${data?.credentials?.inviteCode || data?.society?.inviteCode}, Manager ID: ${data?.credentials?.managerSignupId || data?.society?.managerSignupId}`
+      );
       setForm(initial);
       await load();
     } catch (apiError) {
@@ -60,66 +50,92 @@ export default function AdminSocietiesPage() {
     }
   };
 
-  const addManager = async (event) => {
-    event.preventDefault();
-    setManagerError('');
-    setManagerMessage('');
-    setManagerBusy(true);
-
+  const reviewManager = async (managerUserId, status) => {
+    setReviewBusyId(managerUserId);
     try {
-      const { data } = await api.post(`/societies/${addManagerForm.societyId}/managers`, {
-        managerEmail: addManagerForm.managerEmail.trim().toLowerCase(),
-        managerName: addManagerForm.managerName.trim(),
-        managerPassword: addManagerForm.managerPassword.trim() || undefined,
-      });
-      const generatedText = data.generatedPassword ? ` Generated manager password: ${data.generatedPassword}` : '';
-      setManagerMessage(`Manager added successfully.${generatedText}`);
-      setAddManagerForm(addManagerInitial);
+      await api.patch(`/societies/manager-signup-requests/${managerUserId}/review`, { status });
       await load();
-    } catch (apiError) {
-      setManagerError(apiError?.response?.data?.message || 'Failed to add manager.');
     } finally {
-      setManagerBusy(false);
+      setReviewBusyId('');
     }
   };
 
   return (
     <section className="stack-lg">
       <h2>Society Administration</h2>
-      <p className="muted">Create societies with manager email/password. You can add multiple managers per society.</p>
+      <p className="muted">Create society codes and approve manager signup requests.</p>
 
       <form className="form-grid" onSubmit={submit}>
-        <input required placeholder="Society Name" value={form.name} onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))} />
-        <input required placeholder="Manager Email" value={form.managerEmail} onChange={(e) => setForm((p) => ({ ...p, managerEmail: e.target.value }))} />
-        <input placeholder="Manager Name (optional)" value={form.managerName} onChange={(e) => setForm((p) => ({ ...p, managerName: e.target.value }))} />
-        <input placeholder="Manager Password (leave blank to auto-generate)" value={form.managerPassword} onChange={(e) => setForm((p) => ({ ...p, managerPassword: e.target.value }))} />
-        <input placeholder="Address" value={form.address} onChange={(e) => setForm((p) => ({ ...p, address: e.target.value }))} />
+        <input
+          required
+          placeholder="Society Name"
+          value={form.name}
+          onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))}
+        />
+        <input
+          placeholder="Address"
+          value={form.address}
+          onChange={(e) => setForm((p) => ({ ...p, address: e.target.value }))}
+        />
         {message ? <p className="success-chip">{message}</p> : null}
         {error ? <p className="error-text">{error}</p> : null}
-        <button className="btn full" type="submit" disabled={busy}>{busy ? 'Creating...' : 'Create Society'}</button>
+        <button className="btn full" type="submit" disabled={busy}>
+          {busy ? 'Creating...' : 'Create Society'}
+        </button>
       </form>
 
-      <form className="form-grid" onSubmit={addManager}>
-        <select required value={addManagerForm.societyId} onChange={(e) => setAddManagerForm((p) => ({ ...p, societyId: e.target.value }))}>
-          <option value="">Select Society</option>
-          {societies.map((society) => (
-            <option key={society._id} value={society._id}>{society.name}</option>
-          ))}
-        </select>
-        <input required placeholder="Manager Email" value={addManagerForm.managerEmail} onChange={(e) => setAddManagerForm((p) => ({ ...p, managerEmail: e.target.value }))} />
-        <input placeholder="Manager Name (optional)" value={addManagerForm.managerName} onChange={(e) => setAddManagerForm((p) => ({ ...p, managerName: e.target.value }))} />
-        <input placeholder="Manager Password (leave blank to auto-generate)" value={addManagerForm.managerPassword} onChange={(e) => setAddManagerForm((p) => ({ ...p, managerPassword: e.target.value }))} />
-        {managerMessage ? <p className="success-chip">{managerMessage}</p> : null}
-        {managerError ? <p className="error-text">{managerError}</p> : null}
-        <button className="btn full" type="submit" disabled={managerBusy}>{managerBusy ? 'Adding...' : 'Add Manager to Society'}</button>
-      </form>
+      <section className="panel stack-md">
+        <h3>Pending Manager Approvals</h3>
+        {pendingManagers.length === 0 ? (
+          <p className="muted">No pending manager signup requests.</p>
+        ) : (
+          <div className="list-grid">
+            {pendingManagers.map((manager) => (
+              <article className="item-card" key={manager._id}>
+                <h3>{manager.fullName}</h3>
+                <p>{manager.email}</p>
+                <p>Phone: {manager.phone || 'N/A'}</p>
+                <p>Society: {manager.managerRequestedSociety?.name || 'N/A'}</p>
+                <p>
+                  Society Code: <strong>{manager.managerRequestedSociety?.inviteCode || 'N/A'}</strong>
+                </p>
+                <div className="btn-row">
+                  <button
+                    type="button"
+                    className="btn"
+                    disabled={reviewBusyId === manager._id}
+                    onClick={() => reviewManager(manager._id, 'approved')}
+                  >
+                    Approve
+                  </button>
+                  <button
+                    type="button"
+                    className="btn ghost"
+                    disabled={reviewBusyId === manager._id}
+                    onClick={() => reviewManager(manager._id, 'rejected')}
+                  >
+                    Reject
+                  </button>
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
 
       <div className="list-grid">
         {societies.map((society) => (
           <article className="item-card" key={society._id}>
             <h3>{society.name}</h3>
-            <p>Invite: <strong>{society.inviteCode}</strong></p>
-            <p className="muted">Managers: {(society.managers || []).map((manager) => manager?.email || manager).join(', ') || 'None'}</p>
+            <p>
+              Society Code: <strong>{society.inviteCode}</strong>
+            </p>
+            <p>
+              Manager ID: <strong>{society.managerSignupId}</strong>
+            </p>
+            <p className="muted">
+              Managers: {(society.managers || []).map((manager) => manager?.email || manager).join(', ') || 'None'}
+            </p>
           </article>
         ))}
       </div>

@@ -42,6 +42,7 @@ router.post(
       bill: bill._id,
       user: req.user._id,
       membershipSnapshot: {
+        wing: membership.wing,
         flatNumber: membership.flatNumber,
         buildingName: membership.buildingName,
       },
@@ -75,7 +76,7 @@ router.post(
   }
 );
 
-router.get('/', protect, [query('status').optional().isString()], validate, async (req, res) => {
+router.get('/', protect, [query('status').optional().isString(), query('societyId').optional().isMongoId()], validate, async (req, res) => {
   const status = req.query.status ? String(req.query.status) : undefined;
   const filter = status ? { status } : {};
 
@@ -88,7 +89,17 @@ router.get('/', protect, [query('status').optional().isString()], validate, asyn
     return res.json(payments);
   }
 
-  const payments = await PaymentRequest.find({ ...filter, user: req.user._id })
+  const userFilter = { ...filter, user: req.user._id };
+  if (req.query.societyId) {
+    const approvedSocietyIds = req.user.memberships.filter((m) => m.status === 'approved').map((m) => m.society.toString());
+    const requestedSocietyId = String(req.query.societyId);
+    if (!approvedSocietyIds.includes(requestedSocietyId)) {
+      return res.status(403).json({ message: 'You are not approved in this society.' });
+    }
+    userFilter.society = requestedSocietyId;
+  }
+
+  const payments = await PaymentRequest.find(userFilter)
     .populate('bill', 'title month year totalAmount')
     .sort({ createdAt: -1 });
   return res.json(payments);

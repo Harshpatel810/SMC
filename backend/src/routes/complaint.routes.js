@@ -54,7 +54,7 @@ router.post(
   }
 );
 
-router.get('/', protect, [query('status').optional().isString()], validate, async (req, res) => {
+router.get('/', protect, [query('status').optional().isString(), query('societyId').optional().isMongoId()], validate, async (req, res) => {
   const status = req.query.status ? String(req.query.status) : undefined;
   const filter = status ? { status } : {};
 
@@ -67,7 +67,17 @@ router.get('/', protect, [query('status').optional().isString()], validate, asyn
     return res.json(complaints);
   }
 
-  const ownComplaints = await Complaint.find({ ...filter, user: req.user._id }).populate('society', 'name').sort({ createdAt: -1 });
+  const ownFilter = { ...filter, user: req.user._id };
+  if (req.query.societyId) {
+    const approvedSocietyIds = req.user.memberships.filter((m) => m.status === 'approved').map((m) => m.society.toString());
+    const requestedSocietyId = String(req.query.societyId);
+    if (!approvedSocietyIds.includes(requestedSocietyId)) {
+      return res.status(403).json({ message: 'You are not approved in this society.' });
+    }
+    ownFilter.society = requestedSocietyId;
+  }
+
+  const ownComplaints = await Complaint.find(ownFilter).populate('society', 'name').sort({ createdAt: -1 });
   return res.json(ownComplaints);
 });
 

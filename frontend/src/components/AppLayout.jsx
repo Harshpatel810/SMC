@@ -11,6 +11,7 @@ const roleNav = {
   ],
   manager: [
     { to: '/', label: 'Dashboard', icon: LayoutDashboard },
+    { to: '/manager/wings', label: 'Manage Wings', icon: Building2 },
     { to: '/manager/requests', label: 'Join Requests', icon: Users },
     { to: '/manager/members', label: 'Members', icon: Users },
     { to: '/manager/bills', label: 'Bills', icon: CreditCard },
@@ -22,7 +23,6 @@ const roleNav = {
   ],
   user: [
     { to: '/', label: 'Dashboard', icon: LayoutDashboard },
-    { to: '/user/join', label: 'Join Society', icon: Building2 },
     { to: '/user/maintenance', label: 'Maintenance', icon: CreditCard },
     { to: '/user/payments', label: 'Payment Requests', icon: Receipt },
     { to: '/user/notices', label: 'Notices', icon: Megaphone },
@@ -33,7 +33,7 @@ const roleNav = {
 };
 
 export default function AppLayout() {
-  const { user, logout } = useAuth();
+  const { user, logout, activeSocietyId, switchActiveSociety, userProfiles } = useAuth();
   const location = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -79,6 +79,19 @@ export default function AppLayout() {
             <h1>Society Management System</h1>
             <p className="topbar-subtitle">Smart daily operations for your community</p>
           </div>
+          {user?.role === 'user' && userProfiles.length > 1 ? (
+            <select
+              value={activeSocietyId}
+              onChange={(event) => switchActiveSociety(event.target.value)}
+              style={{ marginLeft: 'auto', maxWidth: 260 }}
+            >
+              {userProfiles.map((profile) => (
+                <option key={profile.societyId} value={profile.societyId}>
+                  {profile.societyName} ({profile.societyCode})
+                </option>
+              ))}
+            </select>
+          ) : null}
         </header>
         <main className="page-content">
           <div className="content-frame">

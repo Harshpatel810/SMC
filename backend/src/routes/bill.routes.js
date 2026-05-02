@@ -69,7 +69,16 @@ router.get('/', protect, [query('societyId').optional().isMongoId()], validate, 
   }
 
   if (req.user.role === 'user') {
-    filter.society = { $in: req.user.memberships.filter((m) => m.status === 'approved').map((m) => m.society) };
+    const approvedSocietyIds = req.user.memberships.filter((m) => m.status === 'approved').map((m) => m.society.toString());
+    if (req.query.societyId) {
+      const requestedSocietyId = String(req.query.societyId);
+      if (!approvedSocietyIds.includes(requestedSocietyId)) {
+        return res.status(403).json({ message: 'You are not approved in this society.' });
+      }
+      filter.society = requestedSocietyId;
+    } else {
+      filter.society = { $in: approvedSocietyIds };
+    }
   }
 
   const bills = await MaintenanceBill.find(filter).populate('society', 'name').sort({ createdAt: -1 });

@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import api from '../../api/client';
+import { useAuth } from '../../context/AuthContext';
 
 export default function UserNoticesPage() {
+  const { activeSocietyId } = useAuth();
   const [notices, setNotices] = useState([]);
   const [error, setError] = useState('');
 
@@ -9,7 +11,9 @@ export default function UserNoticesPage() {
     const load = async () => {
       setError('');
       try {
-        const { data } = await api.get('/notices');
+        const { data } = await api.get('/notices', {
+          params: activeSocietyId ? { societyId: activeSocietyId } : undefined,
+        });
         setNotices(data);
       } catch (apiError) {
         setError(apiError?.response?.data?.message || 'Unable to load notices.');
@@ -17,7 +21,7 @@ export default function UserNoticesPage() {
     };
 
     load();
-  }, []);
+  }, [activeSocietyId]);
 
   return (
     <section className="stack-lg">

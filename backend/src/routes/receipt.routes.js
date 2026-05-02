@@ -1,13 +1,15 @@
 const express = require('express');
+const { query } = require('express-validator');
 
 const Receipt = require('../models/receipt.model');
 const Society = require('../models/society.model');
 const { protect } = require('../middleware/auth.middleware');
 const { generateReceiptPdfBuffer } = require('../utils/receiptPdf');
+const { validate } = require('../middleware/validate.middleware');
 
 const router = express.Router();
 
-router.get('/', protect, async (req, res) => {
+router.get('/', protect, [query('societyId').optional().isMongoId()], validate, async (req, res) => {
   const filter = {};
 
   if (req.user.role === 'manager') {
@@ -17,6 +19,14 @@ router.get('/', protect, async (req, res) => {
 
   if (req.user.role === 'user') {
     filter.user = req.user._id;
+    if (req.query.societyId) {
+      const approvedSocietyIds = req.user.memberships.filter((m) => m.status === 'approved').map((m) => m.society.toString());
+      const requestedSocietyId = String(req.query.societyId);
+      if (!approvedSocietyIds.includes(requestedSocietyId)) {
+        return res.status(403).json({ message: 'You are not approved in this society.' });
+      }
+      filter.society = requestedSocietyId;
+    }
   }
 
   const receipts = await Receipt.find(filter)

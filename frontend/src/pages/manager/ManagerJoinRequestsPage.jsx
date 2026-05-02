@@ -26,8 +26,8 @@ export default function ManagerJoinRequestsPage() {
           <article key={item._id} className="item-card">
             <h3>{item.name}</h3>
             <p>{item.society?.name}</p>
+            <p>Wing: {item.wing}</p>
             <p>Phone: {item.phone}</p>
-            <p>Flat: {item.flatNumber}, {item.buildingName}</p>
             <div className="btn-row">
               <button className="btn" onClick={() => review(item._id, 'approved')}>Approve</button>
               <button className="btn ghost" onClick={() => review(item._id, 'rejected')}>Reject</button>

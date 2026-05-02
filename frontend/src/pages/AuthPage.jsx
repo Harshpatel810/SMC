@@ -2,17 +2,25 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 
+const WINGS = Array.from({ length: 26 }, (_, index) => String.fromCharCode(65 + index));
+
 const initialState = {
-  fullName: '',
+  signupRole: 'user',
+  firstName: '',
+  lastName: '',
   email: '',
   password: '',
   phone: '',
+  societyCode: '',
+  wing: 'A',
+  managerSignupId: '',
 };
 
 export default function AuthPage() {
   const [mode, setMode] = useState('login');
   const [form, setForm] = useState(initialState);
   const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
   const [busy, setBusy] = useState(false);
   const { login, signup } = useAuth();
   const navigate = useNavigate();
@@ -25,21 +33,34 @@ export default function AuthPage() {
   const onSubmit = async (event) => {
     event.preventDefault();
     setError('');
+    setSuccess('');
     setBusy(true);
     const payload = {
       ...form,
-      fullName: (form.fullName || '').trim(),
+      signupRole: (form.signupRole || 'user').trim().toLowerCase(),
+      firstName: (form.firstName || '').trim(),
+      lastName: (form.lastName || '').trim(),
       email: (form.email || '').trim().toLowerCase(),
       phone: (form.phone || '').trim(),
+      societyCode: (form.societyCode || '').trim().toUpperCase(),
+      wing: (form.wing || '').trim().toUpperCase(),
+      managerSignupId: (form.managerSignupId || '').trim().toUpperCase(),
     };
 
     try {
       if (mode === 'login') {
         await login({ email: payload.email, password: form.password });
+        navigate('/');
       } else {
-        await signup(payload);
+        const result = await signup(payload);
+        if (result?.token) {
+          navigate('/');
+        } else {
+          setSuccess(result?.message || 'Signup submitted successfully. Please wait for approval.');
+          setMode('login');
+          setForm((prev) => ({ ...initialState, email: prev.email }));
+        }
       }
-      navigate('/');
     } catch (apiError) {
       const status = apiError?.response?.status;
       const apiMessage = apiError?.response?.data?.message;
@@ -52,6 +73,8 @@ export default function AuthPage() {
         setError(apiMessage || 'You are not allowed to perform this action.');
       } else if (status === 409) {
         setError(apiMessage || 'Email already registered. Try login instead.');
+      } else if (status === 404) {
+        setError(apiMessage || 'Invalid society credentials provided.');
       } else if (status === 400) {
         setError(apiMessage || 'Please check your input fields.');
       } else {
@@ -80,14 +103,36 @@ export default function AuthPage() {
         <form onSubmit={onSubmit} className="stack-md">
           {mode === 'signup' ? (
             <>
-              <input name="fullName" placeholder="Full Name" value={form.fullName} onChange={onChange} required />
-              <input name="phone" placeholder="Phone" value={form.phone} onChange={onChange} />
+              <select name="signupRole" value={form.signupRole} onChange={onChange} required>
+                <option value="user">Sign up as User</option>
+                <option value="manager">Sign up as Manager</option>
+              </select>
+              <input name="firstName" placeholder="First Name" value={form.firstName} onChange={onChange} required />
+              <input name="lastName" placeholder="Last Name" value={form.lastName} onChange={onChange} required />
+              <input name="phone" placeholder="Phone Number" value={form.phone} onChange={onChange} required={form.signupRole === 'user'} />
+              <input name="societyCode" placeholder="Society Code" value={form.societyCode} onChange={onChange} required />
+              {form.signupRole === 'user' ? (
+                <select name="wing" value={form.wing} onChange={onChange} required>
+                  {WINGS.map((wing) => (
+                    <option key={wing} value={wing}>Wing {wing}</option>
+                  ))}
+                </select>
+              ) : (
+                <input
+                  name="managerSignupId"
+                  placeholder="Manager ID"
+                  value={form.managerSignupId}
+                  onChange={onChange}
+                  required
+                />
+              )}
             </>
           ) : null}
 
           <input type="email" name="email" placeholder="Email" value={form.email} onChange={onChange} required />
           <input type="password" name="password" placeholder="Password" value={form.password} onChange={onChange} required />
 
+          {success ? <p className="success-chip">{success}</p> : null}
           {error ? <p className="error-text">{error}</p> : null}
 
           <button disabled={busy} className="btn full" type="submit">
