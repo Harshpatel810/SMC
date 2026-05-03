@@ -38,16 +38,40 @@ export default function AppLayout() {
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const navItems = useMemo(() => roleNav[user?.role] || [], [user?.role]);
+  const activeItem = useMemo(
+    () => navItems.find((item) => item.to === location.pathname),
+    [navItems, location.pathname]
+  );
+  const pageTitle = activeItem?.label || 'Dashboard';
+  const initials = useMemo(() => {
+    const name = String(user?.fullName || user?.email || 'SM').trim();
+    if (!name) return 'SM';
+    const parts = name.split(' ').filter(Boolean);
+    return parts.slice(0, 2).map((part) => part[0].toUpperCase()).join('') || 'SM';
+  }, [user?.fullName, user?.email]);
 
   return (
     <div className="app-shell">
-      {mobileOpen ? <button className="sidebar-backdrop" aria-label="Close menu" onClick={() => setMobileOpen(false)} /> : null}
+      {mobileOpen ? <button className="nav-backdrop" aria-label="Close menu" onClick={() => setMobileOpen(false)} /> : null}
 
-      <aside className={`sidebar ${mobileOpen ? 'open' : ''}`}>
-        <div className="brand">SocietyMS</div>
-        <p className="small-text">{user?.fullName}</p>
-        <span className="role-pill">{user?.role}</span>
-        <nav>
+      <aside className={`nav-rail ${mobileOpen ? 'open' : ''}`}>
+        <div className="nav-brand">
+          <span className="nav-mark">SM</span>
+          <div>
+            <p className="nav-title">SocietyMS</p>
+            <p className="nav-subtitle">Operations Suite</p>
+          </div>
+        </div>
+
+        <div className="nav-user">
+          <div className="nav-user-avatar">{initials}</div>
+          <div>
+            <p className="nav-user-name">{user?.fullName || 'Member'}</p>
+            <p className="nav-user-role">{user?.role}</p>
+          </div>
+        </div>
+
+        <nav className="nav-links">
           {navItems.map((item) => {
             const Icon = item.icon;
             const active = location.pathname === item.to;
@@ -58,40 +82,46 @@ export default function AppLayout() {
                 onClick={() => setMobileOpen(false)}
                 className={`nav-link ${active ? 'active' : ''}`}
               >
-                <Icon size={17} />
+                <Icon size={18} />
                 <span>{item.label}</span>
               </Link>
             );
           })}
         </nav>
-        <button className="btn ghost logout" onClick={logout}>
-          <LogOut size={16} />
-          Logout
-        </button>
+
+        <div className="nav-footer">
+          <button className="btn ghost nav-logout" onClick={logout}>
+            <LogOut size={16} />
+            Logout
+          </button>
+        </div>
       </aside>
 
-      <section className="main-column">
-        <header className="topbar">
-          <button className="btn icon-btn" onClick={() => setMobileOpen((prev) => !prev)}>
-            <Menu size={20} />
-          </button>
-          <div>
-            <h1>Society Management System</h1>
-            <p className="topbar-subtitle">Smart daily operations for your community</p>
+      <section className="app-main">
+        <header className="app-topbar">
+          <div className="topbar-left">
+            <button className="btn icon-btn nav-toggle" onClick={() => setMobileOpen((prev) => !prev)}>
+              <Menu size={20} />
+            </button>
+            <div>
+              <p className="topbar-kicker">SocietyMS Console</p>
+              <h1>{pageTitle}</h1>
+            </div>
           </div>
-          {user?.role === 'user' && userProfiles.length > 1 ? (
-            <select
-              value={activeSocietyId}
-              onChange={(event) => switchActiveSociety(event.target.value)}
-              style={{ marginLeft: 'auto', maxWidth: 260 }}
-            >
-              {userProfiles.map((profile) => (
-                <option key={profile.societyId} value={profile.societyId}>
-                  {profile.societyName} ({profile.societyCode})
-                </option>
-              ))}
-            </select>
-          ) : null}
+          <div className="topbar-actions">
+            {user?.role === 'user' && userProfiles.length > 1 ? (
+              <select
+                value={activeSocietyId}
+                onChange={(event) => switchActiveSociety(event.target.value)}
+              >
+                {userProfiles.map((profile) => (
+                  <option key={profile.societyId} value={profile.societyId}>
+                    {profile.societyName} ({profile.societyCode})
+                  </option>
+                ))}
+              </select>
+            ) : null}
+          </div>
         </header>
         <main className="page-content">
           <div className="content-frame">

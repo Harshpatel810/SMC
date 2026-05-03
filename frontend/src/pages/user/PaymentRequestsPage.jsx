@@ -48,7 +48,7 @@ export default function PaymentRequestsPage() {
         </div>
       </div>
 
-      <section className="split-layout">
+      <section className="split-layout split-stack">
         <div className="panel">
           <h3>Submit New Request</h3>
           <form className="stack-md" onSubmit={submit}>

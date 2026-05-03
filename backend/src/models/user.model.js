@@ -44,6 +44,8 @@ const userSchema = new mongoose.Schema(
     memberships: [membershipSchema],
     managedSocieties: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Society' }],
     managerWingAssignments: [managerWingAssignmentSchema],
+    resetPasswordToken: { type: String },
+    resetPasswordExpires: { type: Date },
   },
   { timestamps: true }
 );

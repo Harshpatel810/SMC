@@ -1,5 +1,6 @@
 const express = require('express');
 const bcrypt = require('bcryptjs');
+const crypto = require('crypto');
 const { body } = require('express-validator');
 
 const User = require('../models/user.model');
@@ -309,6 +310,64 @@ router.get('/profiles', protect, async (req, res) => {
     profiles: getApprovedUserProfiles(freshUser),
   });
 });
+
+router.post(
+  '/forgot-password',
+  [body('email').isEmail()],
+  validate,
+  async (req, res) => {
+    const normalizedEmail = String(req.body.email || '').trim().toLowerCase();
+    const user = await User.findOne({ email: normalizedEmail });
+
+    if (!user) {
+      return res.json({ message: 'If the account exists, a reset token was issued.' });
+    }
+
+    const rawToken = crypto.randomBytes(20).toString('hex');
+    const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
+
+    user.resetPasswordToken = tokenHash;
+    user.resetPasswordExpires = new Date(Date.now() + 15 * 60 * 1000);
+    await user.save();
+
+    const responsePayload = {
+      message: 'Reset token issued. Use it to set a new password.',
+    };
+
+    if (process.env.NODE_ENV !== 'production') {
+      responsePayload.resetToken = rawToken;
+    }
+
+    return res.json(responsePayload);
+  }
+);
+
+router.post(
+  '/reset-password',
+  [body('token').isLength({ min: 10 }), body('newPassword').isLength({ min: 6 })],
+  validate,
+  async (req, res) => {
+    const rawToken = String(req.body.token || '').trim();
+    const newPassword = String(req.body.newPassword || '');
+    const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
+
+    const user = await User.findOne({
+      resetPasswordToken: tokenHash,
+      resetPasswordExpires: { $gt: new Date() },
+    });
+
+    if (!user) {
+      return res.status(400).json({ message: 'Reset token is invalid or expired.' });
+    }
+
+    user.passwordHash = await bcrypt.hash(newPassword, 10);
+    user.resetPasswordToken = undefined;
+    user.resetPasswordExpires = undefined;
+    await user.save();
+
+    return res.json({ message: 'Password reset successfully. Please login.' });
+  }
+);
 
 router.post(
   '/change-password',
